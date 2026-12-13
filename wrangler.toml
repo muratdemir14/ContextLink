@@ -1,0 +1,17 @@
+name = "contextlink-mcp"
+main = "src/worker.ts"
+compatibility_date = "2026-12-13"
+workers_dev = true
+
+[vars]
+CONTEXTLINK_ENV = "production"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "contextlink-db"
+database_id = "57d4ed84-40c5-482d-b302-62613bed1458"
+migrations_dir = "migrations"
+
+
+[observability]
+enabled = true

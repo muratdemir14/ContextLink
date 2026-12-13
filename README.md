@@ -2,79 +2,82 @@
 
 **One context workflow. Three isolated AI platforms.**
 
-ContextLink is a remote Model Context Protocol (MCP) server for saving, searching, updating, deleting, and restoring conversation summaries in separate ChatGPT, Claude, and Gemini workspaces.
+ContextLink is a remote Model Context Protocol server for saving, searching, updating, deleting, and restoring conversation summaries across separate ChatGPT, Claude, and Gemini workspaces.
 
-> **Status: working server foundation — v0.2.0.** The Streamable HTTP MCP endpoint, platform-scoped tools, SQLite persistence, bearer authentication, rate limiting, health checks, and CI are implemented. Public OAuth-based provider onboarding and a managed production deployment are not yet complete.
+## Runtime architecture
 
-## How it works
+The Cloudflare deployment uses:
 
-1. A user asks the connected AI to save the current conversation.
-2. The AI summarizes only conversation content available to it and calls create_summary.
-3. ContextLink stores the supplied summary in the workspace selected by the authenticated platform credential.
-4. In a later chat on the same platform, the AI calls list_summaries, search_summaries, read_summary, or continue_conversation.
-5. The returned information becomes context for the new chat.
+- **Cloudflare Workers** for the stateless Streamable HTTP MCP endpoint.
+- **Cloudflare D1** for persistent SQLite-compatible storage.
+- **Separate platform credentials** so each provider can access only its own workspace.
+- **Wrangler** for local development, migrations, and deployment.
 
-MCP does **not** grant access to hidden chat history. The AI must supply content it can actually access. Restoring a summary gives the new chat background context; it does not reopen the original conversation or write into a provider's private cloud storage.
+The original Node.js + Express + SQLite runtime remains available as a local/self-hosted adapter. The Cloudflare implementation is available on the `feature/cloudflare-workers-d1` branch. Its CI workflow currently passes, including typecheck, tests, Node build, Worker dry-run build, smoke test, and Docker build. It has not yet been deployed to your Cloudflare account.
 
-## Implemented MCP tools
+## MCP tools
 
 | Tool | Purpose |
 |---|---|
-| create_summary | Save a summary and structured context |
-| list_summaries | List records in the authenticated platform workspace |
-| search_summaries | Search titles and summary text |
-| read_summary | Read one record by UUID |
-| update_summary | Update a record |
-| delete_summary | Permanently delete a record |
-| continue_conversation | Return context for a new chat |
+| `create_summary` | Save a summary and structured context |
+| `list_summaries` | List records in the authenticated platform workspace |
+| `search_summaries` | Search titles and summary text |
+| `read_summary` | Read one record by UUID |
+| `update_summary` | Update a record |
+| `delete_summary` | Permanently delete a record |
+| `continue_conversation` | Return context by saved record ID |
+| `continue_conversation_by_name` | Find and restore context by conversation title |
+| `export_summary` | Return Markdown, TXT, or JSON export content |
 
-Every operation receives its platform identity from server-side authentication. A tool caller cannot choose or override the platform in tool arguments.
+MCP does not grant access to hidden chat history. The AI must supply content it can actually access. Restoring a summary gives a new chat background context; it does not reopen the original conversation or write into a provider's private cloud storage.
 
-## Run locally
+## Cloudflare setup
 
-Requirements: Node.js 22+ and npm.
+See [Cloudflare deployment guide](docs/CLOUDFLARE.md).
+
+The Worker is configured for the D1 database `contextlink-db` using the database ID already supplied for this project. It requires a D1 binding named `DB` and three distinct Worker secrets:
+
+- `CHATGPT_MCP_TOKEN`
+- `CLAUDE_MCP_TOKEN`
+- `GEMINI_MCP_TOKEN`
+
+The credentials must be random, distinct, and at least 32 characters long. Store them as Worker secrets; never commit real values.
+
+## Authentication status
+
+The current Worker branch uses platform-specific static bearer credentials. This is **not OAuth 2.1**. Hosted MCP clients that require OAuth authorization will need the separate OAuth authorization-server integration before they can connect. Do not treat a deployed endpoint as proof of provider compatibility.
+
+The bearer credentials identify a platform workspace, not an individual user account. A public multi-user launch requires OAuth, per-user tenant identity, account management, and verified provider-specific authorization.
+
+## Data isolation
+
+Every storage query includes the authenticated platform scope. A ChatGPT credential cannot list, read, update, or delete Claude or Gemini records. Platform identity is derived from server-side authentication, never from MCP tool arguments.
+
+## Deploy to Cloudflare
+
+The repository's `wrangler.toml` is configured with the supplied D1 database ID. Before deployment, apply the migration and add the three secrets in Cloudflare:
 
 ```bash
-npm install
-cp .env.example .env
-npm run dev
+npx wrangler login
+npx wrangler d1 migrations apply contextlink-db --remote
+npx wrangler secret put CHATGPT_MCP_TOKEN
+npx wrangler secret put CLAUDE_MCP_TOKEN
+npx wrangler secret put GEMINI_MCP_TOKEN
+npx wrangler deploy
 ```
 
-Set three different random values in .env. For production, each secret must be at least 32 characters. Generate secrets with openssl rand -hex 32.
-
-Endpoints:
-
-- Health: http://localhost:3000/health
-- MCP Streamable HTTP: http://localhost:3000/mcp
-
-The MCP endpoint is stateless and accepts authenticated JSON-RPC POST requests. The server returns JSON responses. Health checks do not expose secrets or stored conversation data.
-
-## Docker deployment
-
-See docs/DEPLOYMENT.md for persistent volumes, environment variables, reverse-proxy guidance, and health checks.
-
-## Authentication and provider connection status
-
-The current remote endpoint uses three separate bearer credentials. This is a real authentication mechanism for MCP clients that support a configured bearer token or custom Authorization header. It is **not OAuth 2.1**.
-
-Some hosted MCP clients require OAuth 2.1 authorization and will not accept manually configured static bearer credentials. Do not assume that entering the endpoint URL alone completes a provider connection. OAuth 2.1 authorization-server metadata, dynamic client registration, user consent, account-level tenancy, and token revocation remain a separate implementation milestone.
-
-Provider-owned cloud storage is not implemented. ContextLink stores records in its own configured database. A platform's data is never copied to another platform's workspace.
-
-## Production limitations
-
-Before offering this as a public multi-user service, implement and verify OAuth 2.1 authorization for each target client; per-user accounts and tenant isolation inside each platform workspace; managed database storage, encryption, backups, retention, export, and deletion; token rotation/revocation, audit logs, abuse monitoring, and operational alerting; and provider-by-provider connection testing.
-
-The included SQLite storage is suitable for local development and a single persistent server instance. Do not run multiple replicas against a local SQLite file.
+Generate each token separately with `openssl rand -hex 32`. Never commit them. After deployment, verify `/health` reports `status: ok` and `storage: ready`. See [Cloudflare deployment guide](docs/CLOUDFLARE.md).
 
 ## Development checks
 
 ```bash
+npm install
 npm run typecheck
 npm test
 npm run build
+npm run build:worker
 ```
 
 ## License
 
-MIT — see LICENSE.
+MIT — see [LICENSE](LICENSE).
