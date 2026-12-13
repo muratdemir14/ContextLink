@@ -9,7 +9,7 @@ CONTEXTLINK_ENV = "production"
 [[d1_databases]]
 binding = "DB"
 database_name = "contextlink-db"
-database_id = "REPLACE_WITH_YOUR_D1_DATABASE_ID"
+database_id = "00000000-0000-0000-0000-000000000000" # Replace with the ID created in your Cloudflare account
 migrations_dir = "migrations"
 
 [observability]
