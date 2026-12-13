@@ -24,7 +24,7 @@ app.use((req, res, next) => {
 
 app.use(cors({
   origin(origin, callback) {
-    if (!origin || config.corsOrigins.length === 0) return callback(null, true);
+    if (!origin) return callback(null, true);
     if (config.corsOrigins.includes(origin)) return callback(null, true);
     return callback(new Error("Origin is not allowed by ContextLink CORS policy."));
   },
