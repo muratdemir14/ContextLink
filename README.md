@@ -13,7 +13,7 @@ The Cloudflare deployment uses:
 - **Separate platform credentials** so each provider can access only its own workspace.
 - **Wrangler** for local development, migrations, and deployment.
 
-The original Node.js + Express + SQLite runtime remains available as a local/self-hosted adapter. The Cloudflare implementation is being developed on the `feature/cloudflare-workers-d1` branch.
+The original Node.js + Express + SQLite runtime remains available as a local/self-hosted adapter. The Cloudflare implementation is available on the `feature/cloudflare-workers-d1` branch. Its CI workflow currently passes, including typecheck, tests, Node build, Worker dry-run build, smoke test, and Docker build. It has not yet been deployed to your Cloudflare account.
 
 ## MCP tools
 
@@ -35,7 +35,7 @@ MCP does not grant access to hidden chat history. The AI must supply content it 
 
 See [Cloudflare deployment guide](docs/CLOUDFLARE.md).
 
-The Worker requires a D1 database binding named `DB` and three distinct secrets:
+The Worker is configured for the D1 database `contextlink-db` using the database ID already supplied for this project. It requires a D1 binding named `DB` and three distinct Worker secrets:
 
 - `CHATGPT_MCP_TOKEN`
 - `CLAUDE_MCP_TOKEN`
@@ -52,6 +52,21 @@ The bearer credentials identify a platform workspace, not an individual user acc
 ## Data isolation
 
 Every storage query includes the authenticated platform scope. A ChatGPT credential cannot list, read, update, or delete Claude or Gemini records. Platform identity is derived from server-side authentication, never from MCP tool arguments.
+
+## Deploy to Cloudflare
+
+The repository's `wrangler.toml` is configured with the supplied D1 database ID. Before deployment, apply the migration and add the three secrets in Cloudflare:
+
+```bash
+npx wrangler login
+npx wrangler d1 migrations apply contextlink-db --remote
+npx wrangler secret put CHATGPT_MCP_TOKEN
+npx wrangler secret put CLAUDE_MCP_TOKEN
+npx wrangler secret put GEMINI_MCP_TOKEN
+npx wrangler deploy
+```
+
+Generate each token separately with `openssl rand -hex 32`. Never commit them. After deployment, verify `/health` reports `status: ok` and `storage: ready`. See [Cloudflare deployment guide](docs/CLOUDFLARE.md).
 
 ## Development checks
 
