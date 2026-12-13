@@ -12,7 +12,7 @@
     "build": "tsc -p tsconfig.json",
     "build:worker": "wrangler deploy --dry-run",
     "start": "node dist/index.js",
-    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.worker.json",
     "test": "vitest run",
     "smoke": "node scripts/smoke.mjs",
     "deploy": "wrangler deploy",
