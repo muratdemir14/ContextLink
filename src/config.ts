@@ -1,4 +1,5 @@
 import "dotenv/config";
+import { createHash, timingSafeEqual } from "node:crypto";
 
 export const config = {
   host: process.env.HOST ?? "0.0.0.0",
@@ -25,6 +26,10 @@ export function validateConfig(): void {
   if (!config.mcpPath.startsWith("/") || config.mcpPath.includes("?")) {
     throw new Error("MCP_PATH must be an absolute URL path.");
   }
+  if (!Number.isInteger(config.rateLimitWindowMs) || config.rateLimitWindowMs < 1000 ||
+      !Number.isInteger(config.rateLimitMax) || config.rateLimitMax < 1) {
+    throw new Error("Rate-limit settings must be positive integers.");
+  }
   if (config.nodeEnv === "production") {
     const entries = Object.entries(config.tokens);
     if (entries.some(([, token]) => token.length < 32)) {
@@ -40,7 +45,6 @@ export function validateConfig(): void {
 }
 
 export function platformForToken(token: string): Platform | undefined {
-  const { createHash, timingSafeEqual } = requireCrypto();
   const candidate = createHash("sha256").update(token, "utf8").digest();
   for (const [platform, configured] of Object.entries(config.tokens) as [Platform, string][]) {
     if (!configured) continue;
@@ -49,10 +53,3 @@ export function platformForToken(token: string): Platform | undefined {
   }
   return undefined;
 }
-
-function requireCrypto() {
-  // Static node:crypto import is exposed through this helper to keep token
-  // comparison synchronous and independent of request-controlled lengths.
-  return cryptoModule;
-}
-import * as cryptoModule from "node:crypto";
