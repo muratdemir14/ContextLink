@@ -2,50 +2,33 @@
 
 **One context workflow. Three isolated AI platforms.**
 
-ContextLink is a remote Model Context Protocol (MCP) server for creating, finding, reading, updating, and restoring conversation summaries in separate ChatGPT, Claude, and Gemini workspaces.
+ContextLink is a remote Model Context Protocol (MCP) server for saving, searching, updating, deleting, and restoring conversation summaries in separate ChatGPT, Claude, and Gemini workspaces.
 
-> **Status: early development — v0.1.0.** This repository contains the first server foundation. It is not yet a published, production-ready integration for any provider.
+> **Status: working server foundation — v0.2.0.** The Streamable HTTP MCP endpoint, platform-scoped tools, SQLite persistence, bearer authentication, rate limiting, health checks, and CI are implemented. Public OAuth-based provider onboarding and a managed production deployment are not yet complete.
 
 ## How it works
 
 1. A user asks the connected AI to save the current conversation.
-2. The AI summarizes the conversation content it can actually access and calls `create_summary`.
-3. ContextLink stores the supplied summary in the authenticated platform's isolated workspace.
-4. In a later chat on the same platform, the AI calls `list_summaries` / `read_summary` / `continue_conversation` and uses the returned context.
+2. The AI summarizes only conversation content available to it and calls create_summary.
+3. ContextLink stores the supplied summary in the workspace selected by the authenticated platform credential.
+4. In a later chat on the same platform, the AI calls list_summaries, search_summaries, read_summary, or continue_conversation.
+5. The returned information becomes context for the new chat.
 
-MCP does **not** grant access to hidden chat history. The AI must supply conversation content that is available in its current context. Restoring a summary gives the new chat background context; it does not reopen the original chat.
+MCP does **not** grant access to hidden chat history. The AI must supply content it can actually access. Restoring a summary gives the new chat background context; it does not reopen the original conversation or write into a provider's private cloud storage.
 
-## Architecture
+## Implemented MCP tools
 
-- One TypeScript MCP server using Streamable HTTP.
-- Three independent platform identities: `chatgpt`, `claude`, and `gemini`.
-- Platform identity is derived from the credential, never from a tool argument.
-- SQLite is the initial development storage adapter.
-- Docker and Docker Compose files are included for deployment experiments.
-
-## MCP tools
-
-| Tool | Description |
+| Tool | Purpose |
 |---|---|
-| `create_summary` | Save a conversation summary and structured context |
-| `list_summaries` | List summaries in the authenticated workspace |
-| `read_summary` | Read one summary by ID |
-| `update_summary` | Update a saved summary |
-| `continue_conversation` | Return context for a new conversation |
+| create_summary | Save a summary and structured context |
+| list_summaries | List records in the authenticated platform workspace |
+| search_summaries | Search titles and summary text |
+| read_summary | Read one record by UUID |
+| update_summary | Update a record |
+| delete_summary | Permanently delete a record |
+| continue_conversation | Return context for a new chat |
 
-## Repository layout
-
-```text
-src/
-  auth/          Credential-to-platform identity
-  storage/       SQLite schema and summary operations
-  tools/         MCP tool registration
-  config.ts      Environment configuration
-  index.ts       Streamable HTTP server
-tests/           Contract tests
-docs/             Architecture and security notes
-.github/workflows/ci.yml
-```
+Every operation receives its platform identity from server-side authentication. A tool caller cannot choose or override the platform in tool arguments.
 
 ## Run locally
 
@@ -54,26 +37,37 @@ Requirements: Node.js 22+ and npm.
 ```bash
 npm install
 cp .env.example .env
-```
-
-Set three different, long random values in `.env` for `CHATGPT_MCP_TOKEN`, `CLAUDE_MCP_TOKEN`, and `GEMINI_MCP_TOKEN`, then run:
-
-```bash
 npm run dev
 ```
 
-- Health: `http://localhost:3000/health`
-- MCP endpoint: `http://localhost:3000/mcp`
+Set three different random values in .env. For production, each secret must be at least 32 characters. Generate secrets with openssl rand -hex 32.
 
-## Important integration and storage limitations
+Endpoints:
 
-The current bearer-token middleware is a **development authentication adapter**, not the final OAuth 2.1 authorization flow expected by hosted MCP clients. Do not expose it as a public service or use the example credentials in production.
+- Health: http://localhost:3000/health
+- MCP Streamable HTTP: http://localhost:3000/mcp
 
-Also, ContextLink cannot write directly into ChatGPT, Claude, or Gemini private cloud file areas merely because an MCP connection exists. This version stores data in its configured database and isolates records by platform. Provider-owned cloud storage access requires a provider-supported API and explicit authorization; it must not be assumed.
+The MCP endpoint is stateless and accepts authenticated JSON-RPC POST requests. The server returns JSON responses. Health checks do not expose secrets or stored conversation data.
 
-Before public release, implement OAuth 2.1, user-level tenancy, token revocation and rotation, durable encrypted storage, backups, rate limiting, audit logging, and provider-specific connection verification.
+## Docker deployment
 
-## Development commands
+See docs/DEPLOYMENT.md for persistent volumes, environment variables, reverse-proxy guidance, and health checks.
+
+## Authentication and provider connection status
+
+The current remote endpoint uses three separate bearer credentials. This is a real authentication mechanism for MCP clients that support a configured bearer token or custom Authorization header. It is **not OAuth 2.1**.
+
+Some hosted MCP clients require OAuth 2.1 authorization and will not accept manually configured static bearer credentials. Do not assume that entering the endpoint URL alone completes a provider connection. OAuth 2.1 authorization-server metadata, dynamic client registration, user consent, account-level tenancy, and token revocation remain a separate implementation milestone.
+
+Provider-owned cloud storage is not implemented. ContextLink stores records in its own configured database. A platform's data is never copied to another platform's workspace.
+
+## Production limitations
+
+Before offering this as a public multi-user service, implement and verify OAuth 2.1 authorization for each target client; per-user accounts and tenant isolation inside each platform workspace; managed database storage, encryption, backups, retention, export, and deletion; token rotation/revocation, audit logs, abuse monitoring, and operational alerting; and provider-by-provider connection testing.
+
+The included SQLite storage is suitable for local development and a single persistent server instance. Do not run multiple replicas against a local SQLite file.
+
+## Development checks
 
 ```bash
 npm run typecheck
@@ -81,8 +75,6 @@ npm test
 npm run build
 ```
 
-See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and [docs/SECURITY.md](docs/SECURITY.md).
-
 ## License
 
-MIT — see [LICENSE](LICENSE).
+MIT — see LICENSE.
