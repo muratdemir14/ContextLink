@@ -11,9 +11,7 @@ npx wrangler login
 npx wrangler d1 create contextlink-db
 ```
 
-Cloudflare prints a database UUID. Replace the placeholder `database_id` in `wrangler.toml` with that exact value. Keep the binding name as `DB` and the database name as `contextlink-db`.
-
-Alternatively, create the database in the Cloudflare dashboard and copy its database ID into `wrangler.toml`.
+The repository's `wrangler.toml` is already configured with the D1 database ID supplied for `contextlink-db`. Confirm that this database exists in the same Cloudflare account used by `wrangler login`. Keep the binding name as `DB`.
 
 ## 2. Apply the schema
 
@@ -38,6 +36,16 @@ npx wrangler secret put GEMINI_MCP_TOKEN
 Paste the corresponding secret when Wrangler prompts. Never commit these values or place them in `wrangler.toml`.
 
 ## 4. Deploy
+
+Set the three independent platform credentials as Worker secrets. Generate random values of at least 32 characters and do not reuse them:
+
+```bash
+npx wrangler secret put CHATGPT_MCP_TOKEN
+npx wrangler secret put CLAUDE_MCP_TOKEN
+npx wrangler secret put GEMINI_MCP_TOKEN
+```
+
+Wrangler secrets are configured with the CLI; they are not stored in `wrangler.toml`.
 
 ```bash
 npm install
