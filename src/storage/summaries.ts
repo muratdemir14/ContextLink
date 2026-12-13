@@ -43,6 +43,13 @@ export function listSummaries(platform: Platform, limit = 20): SummaryRecord[] {
   return (db.prepare("SELECT * FROM summaries WHERE platform = ? ORDER BY updated_at DESC LIMIT ?")
     .all(platform, limit) as DbRow[]).map(mapRow);
 }
+export function searchSummaries(platform: Platform, query: string, limit = 20): SummaryRecord[] {
+  const normalized = query.trim().toLocaleLowerCase("en");
+  if (!normalized) return [];
+  return (db.prepare(`SELECT * FROM summaries
+    WHERE platform = ? AND instr(lower(title || ' ' || summary), ?) > 0
+    ORDER BY updated_at DESC LIMIT ?`).all(platform, normalized, limit) as DbRow[]).map(mapRow);
+}
 export function readSummary(platform: Platform, id: string): SummaryRecord | undefined {
   const row = db.prepare("SELECT * FROM summaries WHERE platform = ? AND id = ?").get(platform, id) as DbRow | undefined;
   return row ? mapRow(row) : undefined;
@@ -61,4 +68,7 @@ export function updateSummary(platform: Platform, id: string, patch: {
     WHERE id = ? AND platform = ?`).run(updated.title, updated.summary, JSON.stringify(updated.context),
       JSON.stringify(updated.tags), updated.updatedAt, id, platform);
   return updated;
+}
+export function deleteSummary(platform: Platform, id: string): boolean {
+  return db.prepare("DELETE FROM summaries WHERE id = ? AND platform = ?").run(id, platform).changes === 1;
 }
