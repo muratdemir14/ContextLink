@@ -1,6 +1,7 @@
 import { createMcpHandler } from "agents/mcp/server";
 import { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
+import type { D1Database, ExecutionContext } from "@cloudflare/workers-types";
 
 type Platform = "chatgpt" | "claude" | "gemini";
 
