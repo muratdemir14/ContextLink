@@ -196,7 +196,59 @@ function createServer(platform: Platform, db: D1Database) {
     });
   });
 
-  return server;
+
+  server.registerTool("continue_conversation_by_name", {
+    description: "Find a saved conversation by its exact or partial title in this platform workspace and return its context for a new chat.",
+    inputSchema: {
+      name: z.string().trim().min(1).max(200)
+    }
+  }, async ({ name }) => {
+    const row = await db.prepare(`SELECT * FROM summaries
+      WHERE platform = ? AND lower(title) = lower(?)
+      ORDER BY updated_at DESC LIMIT 1`).bind(platform, name.trim()).first<SummaryRow>();
+    if (!row) {
+      const matches = await db.prepare(`SELECT id, title, updated_at FROM summaries
+        WHERE platform = ? AND instr(lower(title), lower(?)) > 0
+        ORDER BY updated_at DESC LIMIT 10`).bind(platform, name.trim()).all<{id:string;title:string;updated_at:string}>();
+      return textResult({ found: false, matches: matches.results ?? [] });
+    }
+    const record = mapRow(row);
+    return textResult({
+      found: true,
+      instruction: "Continue using this saved conversation context. Preserve prior decisions, constraints, and unfinished work.",
+      id: record.id, title: record.title, summary: record.summary, context: record.context,
+      tags: record.tags, createdAt: record.createdAt, updatedAt: record.updatedAt
+    });
+  });
+
+  server.registerTool("export_summary", {
+    description: "Export a saved conversation summary as Markdown, plain text, or JSON content that the AI client can present as a file.",
+    inputSchema: {
+      id: z.string().uuid(),
+      format: z.enum(["md", "txt", "json"])
+    }
+  }, async ({ id, format }) => {
+    const row = await db.prepare("SELECT * FROM summaries WHERE platform = ? AND id = ?")
+      .bind(platform, id).first<SummaryRow>();
+    if (!row) return textResult({ exported: false, found: false });
+    const record = mapRow(row);
+    const safeName = record.title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 80) || "context";
+    let content: string;
+    if (format === "json") {
+      content = JSON.stringify(record, null, 2);
+    } else if (format === "txt") {
+      content = [record.title, "", record.summary, "", "Context:", JSON.stringify(record.context, null, 2), "", "Tags: " + record.tags.join(", ")].join("\\n");
+    } else {
+      content = ["# " + record.title, "", record.summary, "", "## Context", "```json", JSON.stringify(record.context, null, 2), "```", "", "## Tags", record.tags.map(tag => "- " + tag).join("\\n")].join("\\n");
+    }
+    return {
+      content: [
+        { type: "text" as const, text: JSON.stringify({ exported: true, filename: safeName + "." + format, mimeType: format === "json" ? "application/json" : format === "md" ? "text/markdown" : "text/plain" }) },
+        { type: "text" as const, text: content }
+      ]
+    };
+  });
+\n  return server;
 }
 
 export default {
