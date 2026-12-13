@@ -25,7 +25,9 @@ The original Node.js + Express + SQLite runtime remains available as a local/sel
 | `read_summary` | Read one record by UUID |
 | `update_summary` | Update a record |
 | `delete_summary` | Permanently delete a record |
-| `continue_conversation` | Return context for continuing in a new chat |
+| `continue_conversation` | Return context by saved record ID |
+| `continue_conversation_by_name` | Find and restore context by conversation title |
+| `export_summary` | Return Markdown, TXT, or JSON export content |
 
 MCP does not grant access to hidden chat history. The AI must supply content it can actually access. Restoring a summary gives a new chat background context; it does not reopen the original conversation or write into a provider's private cloud storage.
 
