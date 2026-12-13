@@ -1,8 +1,8 @@
 {
   "name": "contextlink",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
-  "description": "A platform-isolated MCP server for saving and restoring AI conversation context.",
+  "description": "A platform-isolated remote MCP server for saving and restoring AI conversation context.",
   "license": "MIT",
   "type": "module",
   "engines": { "node": ">=22.0.0" },
@@ -20,6 +20,7 @@
     "cors": "^2.8.5",
     "dotenv": "^16.4.7",
     "express": "^5.1.0",
+    "express-rate-limit": "^8.2.1",
     "zod": "^3.25.76"
   },
   "devDependencies": {
