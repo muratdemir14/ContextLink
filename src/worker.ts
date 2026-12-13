@@ -237,9 +237,9 @@ function createServer(platform: Platform, db: D1Database) {
     if (format === "json") {
       content = JSON.stringify(record, null, 2);
     } else if (format === "txt") {
-      content = [record.title, "", record.summary, "", "Context:", JSON.stringify(record.context, null, 2), "", "Tags: " + record.tags.join(", ")].join("\\n");
+      content = [record.title, "", record.summary, "", "Context:", JSON.stringify(record.context, null, 2), "", "Tags: " + record.tags.join(", ")].join("\n");
     } else {
-      content = ["# " + record.title, "", record.summary, "", "## Context", "```json", JSON.stringify(record.context, null, 2), "```", "", "## Tags", record.tags.map(tag => "- " + tag).join("\\n")].join("\\n");
+      content = ["# " + record.title, "", record.summary, "", "## Context", "```json", JSON.stringify(record.context, null, 2), "```", "", "## Tags", record.tags.map(tag => "- " + tag).join("\n")].join("\n");
     }
     return {
       content: [
@@ -248,7 +248,8 @@ function createServer(platform: Platform, db: D1Database) {
       ]
     };
   });
-\n  return server;
+
+  return server;
 }
 
 export default {
