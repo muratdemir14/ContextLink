@@ -226,6 +226,6 @@ export default {
       legacy: "reject",
       corsOptions: false
     });
-    return handler(request, env, ctx);
+    return handler(request, env, ctx as unknown as Parameters<typeof handler>[2]);
   }
 };
