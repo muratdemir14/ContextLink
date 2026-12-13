@@ -6,7 +6,10 @@ import { config } from "../config.js";
 const dbPath = resolve(config.databasePath);
 mkdirSync(dirname(dbPath), { recursive: true });
 
-export const db = new Database(dbPath);
+// Declare the public type explicitly so declaration emit does not need to
+// infer and expose a type from the external better-sqlite3 package.
+export const db: Database.Database = new Database(dbPath);
+
 db.pragma("journal_mode = WAL");
 db.pragma("foreign_keys = ON");
 db.pragma("busy_timeout = 5000");
