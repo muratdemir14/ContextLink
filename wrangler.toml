@@ -9,8 +9,11 @@ CONTEXTLINK_ENV = "production"
 [[d1_databases]]
 binding = "DB"
 database_name = "contextlink-db"
-database_id = "00000000-0000-0000-0000-000000000000" # Replace with the ID created in your Cloudflare account
+database_id = "57d4ed84-40c5-482d-b302-62613bed1458"
 migrations_dir = "migrations"
+
+[secrets]
+required = ["CHATGPT_MCP_TOKEN", "CLAUDE_MCP_TOKEN", "GEMINI_MCP_TOKEN"]
 
 [observability]
 enabled = true
